@@ -195,6 +195,7 @@ SCREENS.realEdit = name => {
       const add = h('<button class="add">✏️<br><span style="font-size:12px">Draw new</span></button>');
       add.onclick = () => { const a = newArt(TEMPLATES.find(t => t.kind === 'object')); objArt = a.id; buzz(); go('editor', a.id); };
       strip.appendChild(add);
+      const pk = h('<button class="add">🧺<br><span style="font-size:12px">Packs</span></button>'); pk.onclick = () => { buzz(); go('packs'); }; strip.appendChild(pk);
       const list = objList(); if (!objArt && list[0]) objArt = list[0].id;
       list.forEach(a => { const b = h(`<button class="${a.id === objArt && objTool === 'place' ? 'on' : ''}"></button>`); const cc = thumb(a); b.appendChild(cc); b.appendChild(h(`<span>${esc(a.name.slice(0, 12))}</span>`)); b.onclick = () => { buzz(); objArt = a.id; objTool = 'place'; panel(); }; strip.appendChild(b); });
       p.appendChild(strip);
