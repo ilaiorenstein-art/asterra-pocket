@@ -46,21 +46,22 @@ let realEditMode = 'paint';
 SCREENS.realEdit = name => {
   const el = h(`<div class="screen editor">
     <div class="top"><button class="iconbtn" id="backBtn" aria-label="Back">←</button><h1>${esc(nice(name))}</h1><button class="iconbtn" id="helpBtn" aria-label="Help">?</button></div>
-    <div class="seg modes"><button data-m="paint" class="on">🖌️ Paint</button><button data-m="things">🌳 Things</button><button data-m="walls">🚧 Walls</button></div>
+    <div class="seg modes"><button data-m="paint" class="on">🖌️ Paint</button><button data-m="things">🌳 Things</button><button data-m="events">💬 Events</button><button data-m="walls">🚧 Walls</button></div>
     <div class="stage"><canvas></canvas><div class="modechip" id="chip">Loading real tiles…</div><div class="zoombtns"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit">⤢</button></div></div>
     <div id="panel"></div></div>`);
   wireTop(el, 'realEdit');
   $$('.modes button', el).forEach(x => x.classList.toggle('on', x.dataset.m === realEditMode));
   const stage = $('.stage', el), cv = $('canvas', stage);
   let info, atlas, grid, orig, W, H, mode = realEditMode, tool = 'brush', tile = 1, recent = [], empty = new Set();
-  let objs = (DB.real[name] && DB.real[name].objs || []).map(o => ({ ...o })), objArt = null, objTool = 'place';
+  let objs = (DB.real[name] && DB.real[name].objs || []).map(o => ({ ...o })), objArt = null, objTool = 'place', evTool = 'edit', moving = null, gameEv = null;
+  const evs = () => (DB.real[name] && DB.real[name].events) || [];
   let scale = 2, ox = 0, oy = 0, fitted = false, liveR = null, animTimer = null;
   const undos = [], redos = [];
   const mapCv = document.createElement('canvas'), mctx = mapCv.getContext('2d');
 
   const mid = v => v & 0x3FF, coll = v => (v >> 10) & 3;
   const drawCell = i => { const m = mid(grid[i]); mctx.clearRect((i % W) * 16, ((i / W) | 0) * 16, 16, 16); mctx.drawImage(atlas, (m % 32) * 16, ((m / 32) | 0) * 16, 16, 16, (i % W) * 16, ((i / W) | 0) * 16, 16, 16); };
-  const save_ = () => { const same = grid.every((v, i) => v === orig[i]) && !objs.length; if (same) delete DB.real[name]; else DB.real[name] = { bin: hex16(grid), objs: objs.map(o => ({ ...o })), updated: Date.now() }; save(); setChip(); };
+  const save_ = () => { const same = grid.every((v, i) => v === orig[i]) && !objs.length && !evs().length; if (same) delete DB.real[name]; else DB.real[name] = { bin: hex16(grid), objs: objs.map(o => ({ ...o })), events: evs(), updated: Date.now() }; save(); setChip(); };
   const snap = () => ({ g: grid.slice(), o: objs.map(o => ({ ...o })) });
   const restore = s => { grid = s.g; objs = s.o; for (let i = 0; i < grid.length; i++) drawCell(i); draw(); save_(); upd(); };
   const pushUndo = s => { undos.push(s); if (undos.length > 50) undos.shift(); redos.length = 0; upd(); };
@@ -84,6 +85,11 @@ SCREENS.realEdit = name => {
     if (!grid) return;
     const s = 16 * scale; c.imageSmoothingEnabled = false; c.drawImage(mapCv, ox, oy, W * s, H * s);
     objs.forEach(o => { const a = DB.art.find(q => q.id === o.art); if (a) c.drawImage(objCanvas(a), ox + o.x * s, oy + o.y * s, a.w / 16 * s, a.h / 16 * s); });
+    if (mode === 'events') {
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (gameEv) [...(gameEv.object_events || []), ...(gameEv.bg_events || [])].forEach(e => { const x = ox + (+e.x + .5) * s, y = oy + (+e.y + .5) * s; c.fillStyle = 'rgba(20,20,40,.55)'; c.beginPath(); c.arc(x, y, s * .3, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.8)'; c.font = `${Math.max(8, s * .35)}px system-ui`; c.fillText(e.type === 'sign' ? '🪧' : '•', x, y); });
+      evs().forEach(e => { const x = ox + (e.x + .5) * s, y = oy + (e.y + .5) * s; c.fillStyle = moving === e.id ? '#ffd541' : '#7b5cff'; c.beginPath(); c.roundRect(x - s * .46, y - s * .46, s * .92, s * .92, s * .22); c.fill(); c.font = `${Math.max(10, s * .6)}px system-ui`; c.fillText(e.kind === 'person' ? personName(e.gfx).split(' ')[0] : EV_KINDS[e.kind].em, x, y + 1); });
+    }
     if (mode === 'walls') { c.fillStyle = 'rgba(255,50,80,.45)'; grid.forEach((v, i) => { if (coll(v)) c.fillRect(ox + (i % W) * s, oy + ((i / W) | 0) * s, s, s); }); }
     if (s >= 14) { c.strokeStyle = 'rgba(0,0,0,.15)'; c.beginPath(); for (let x = 1; x < W; x++) { const X = Math.round(ox + x * s) + .5; c.moveTo(X, oy); c.lineTo(X, oy + H * s); } for (let y = 1; y < H; y++) { const Y = Math.round(oy + y * s) + .5; c.moveTo(ox, Y); c.lineTo(ox + W * s, Y); } c.stroke(); }
     c.strokeStyle = 'rgba(255,255,255,.35)'; c.strokeRect(Math.round(ox) - .5, Math.round(oy) - .5, Math.round(W * s) + 1, Math.round(H * s) + 1);
@@ -103,6 +109,22 @@ SCREENS.realEdit = name => {
     if (ptrs.size === 2) { if (act && act.ch) { grid = act.before.g; for (let i = 0; i < grid.length; i++) drawCell(i); } act = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, s: scale, ox, oy }; lock = true; draw(); return; }
     if (ptrs.size > 2 || lock) return;
     const [x, y] = cellAt(pos(e)); act = { before: snap(), lx: x, ly: y, ch: false };
+    if (mode === 'events') {
+      act = null; if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const at = evs().find(e => e.x === x && e.y === y);
+      if (moving) { const m = evs().find(e => e.id === moving); if (!at && m) { m.x = x; m.y = y; save_(); toast('Moved 👍'); } moving = null; draw(); return; }
+      if (evTool === 'move') { if (!at) return toast('Tap one of yours (purple) to move it'); moving = at.id; draw(); return toast('Now tap where it should go'); }
+      if (evTool === 'delete') { if (!at) return toast('Tap one of yours (purple) to delete it'); ask('Delete this ' + EV_KINDS[at.kind].name.toLowerCase() + ' and its blocks?', 'Delete', true).then(ok => { if (!ok) return; DB.real[name].events = evs().filter(e => e !== at); save_(); draw(); }); return; }
+      if (at) { buzz(); return go('blocks', name, at.id); }
+      if (gameEv && [...(gameEv.object_events || []), ...(gameEv.bg_events || [])].some(e => +e.x === x && +e.y === y)) return toast('That one is part of your game already. Tap an empty square');
+      sheet(`<h2>Add something here</h2><div class="sheetgrid"><button data-k="person"><span class="em">🧑</span>Person</button><button data-k="sign"><span class="em">🪧</span>Sign</button><button data-k="step"><span class="em">✨</span>Step-on spot</button></div>`,
+        (s, close) => $$('[data-k]', s).forEach(b => b.onclick = () => {
+          close(); const e = { id: uid(), kind: b.dataset.k, x, y, gfx: 'BOY_1', walk: 'still', blocks: b.dataset.k === 'person' ? [{ t: 'face' }, { t: 'say', text: 'Hi! Nice to meet you.' }] : b.dataset.k === 'sign' ? [{ t: 'say', text: 'This is a sign.' }] : [{ t: 'say', text: 'Something happened!' }] };
+          DB.real[name] = DB.real[name] || { bin: hex16(grid), objs: objs.map(o => ({ ...o })), events: [], updated: Date.now() };
+          DB.real[name].events = [...evs(), e]; save_(); go('blocks', name, e.id);
+        }));
+      return;
+    }
     if (mode === 'things') {
       act = null; if (x < 0 || y < 0 || x >= W || y >= H) return;
       const k = objAt(x, y);
@@ -164,6 +186,10 @@ SCREENS.realEdit = name => {
       p.appendChild(strip);
       p.appendChild(h(`<div class="tools">${toolBtn('tB', '🖌️', 'Brush', tool === 'brush')}${toolBtn('tF', '🪣', 'Fill', tool === 'fill')}${toolBtn('tP', '🎯', 'Pick', tool === 'pick')}${toolBtn('undoBtn', '↩️', 'Undo')}${toolBtn('redoBtn', '↪️', 'Redo')}${toolBtn('moreBtn', '⋯', 'More')}</div>`));
       $('#tB', p).onclick = () => { tool = 'brush'; panel(); }; $('#tF', p).onclick = () => { tool = 'fill'; panel(); }; $('#tP', p).onclick = () => { tool = 'pick'; panel(); toast('Tap a square to copy its tile'); };
+    } else if (mode === 'events') {
+      p.appendChild(h(`<p class="modehint">${evTool === 'edit' ? '<b>Tap an empty square</b> to add a person, sign or step-on spot. Tap a purple one to change its blocks.' : evTool === 'move' ? '<b>Tap a purple one</b>, then tap where it should go.' : '<b>Tap a purple one</b> to delete it.'}</p>`));
+      p.appendChild(h(`<div class="tools" style="grid-template-columns:repeat(4,1fr)">${toolBtn('eEd', '👆', 'Add / edit', evTool === 'edit')}${toolBtn('eMv', '✋', 'Move', evTool === 'move')}${toolBtn('eDl', '🗑️', 'Delete', evTool === 'delete')}${toolBtn('moreBtn', '⋯', 'More')}</div>`));
+      $('#eEd', p).onclick = () => { evTool = 'edit'; moving = null; panel(); draw(); }; $('#eMv', p).onclick = () => { evTool = 'move'; panel(); }; $('#eDl', p).onclick = () => { evTool = 'delete'; panel(); };
     } else if (mode === 'things') {
       const strip = h('<div class="tilestrip"></div>');
       const add = h('<button class="add">✏️<br><span style="font-size:12px">Draw new</span></button>');
@@ -179,7 +205,7 @@ SCREENS.realEdit = name => {
       p.appendChild(h(`<p class="modehint">Red squares can't be walked on. <b>Tap or drag</b> to block or open them.</p>`));
       p.appendChild(h(`<div class="tools" style="grid-template-columns:repeat(3,1fr)">${toolBtn('undoBtn', '↩️', 'Undo')}${toolBtn('redoBtn', '↪️', 'Redo')}${toolBtn('moreBtn', '⋯', 'More')}</div>`));
     }
-    $('#undoBtn', p).onclick = undo; $('#redoBtn', p).onclick = redo;
+    if ($('#undoBtn', p)) { $('#undoBtn', p).onclick = undo; $('#redoBtn', p).onclick = redo; }
     $('#moreBtn', p).onclick = () => sheet(`<h2>This map</h2><div class="sheetgrid">
         <button data-m="tex"><span class="em">🎨</span>Textures &amp; water</button><button data-m="build"><span class="em">🔨</span>Build ROM</button><button data-m="reset"><span class="em">♻️</span>Undo all my changes</button><button data-m="png"><span class="em">💾</span>Save picture</button></div>`,
       (s, close) => $$('[data-m]', s).forEach(b => b.onclick = async () => {
@@ -193,7 +219,7 @@ SCREENS.realEdit = name => {
     setChip();
   }
   function setChip() {
-    $('#chip', el).textContent = mode === 'walls' ? '🚧 Walls' : mode === 'things' ? '🌳 Things · ' + objs.length + ' on this map' : DB.real[name] ? '✏️ Changed on your phone · Build to see it in the game' : '🗺️ Your real game map';
+    $('#chip', el).textContent = mode === 'walls' ? '🚧 Walls' : mode === 'things' ? '🌳 Things · ' + objs.length + ' on this map' : mode === 'events' ? '💬 Events · ' + evs().length + ' of yours' : DB.real[name] ? '✏️ Changed on your phone · Build to see it in the game' : '🗺️ Your real game map';
   }
 
   /* load */
@@ -203,6 +229,7 @@ SCREENS.realEdit = name => {
       if (!info) throw new Error('missing');
       W = info.w; H = info.h;
       const [bin, png] = await Promise.all([kitFile('maps/' + name + '.bin'), kitFile('ts/' + info.ts + '.png', 'blob')]);
+      kitFile('maps/' + name + '.json', 'json').then(j => { gameEv = j; draw(); }).catch(() => {});
       orig = new Uint16Array(bin.slice(0, W * H * 2));
       grid = DB.real[name] ? unhex16(DB.real[name].bin) : orig.slice();
       atlas = await createImageBitmap(png);
@@ -236,5 +263,6 @@ function realMapFiles() {
     if (objs.length) out.push([`realobjs/${n}.json`, enc.encode(JSON.stringify({ objs }))]);
   });
   if (typeof texFiles === 'function') out.push(...texFiles());
+  if (typeof eventFiles === 'function') out.push(...eventFiles());
   return out;
 }

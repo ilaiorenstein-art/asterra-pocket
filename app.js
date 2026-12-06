@@ -204,11 +204,13 @@ SCREENS.home = () => {
       <button class="tile draw"><span class="em">🎨</span><div><b>Draw</b><small>${DB.art.length ? DB.art.length + ' drawing' + (DB.art.length > 1 ? 's' : '') : 'Make a sprite'}</small></div></button>
       <button class="tile mon"><span class="em">🐾</span><div><b>Pokémon</b><small>${DB.mons.length ? DB.mons.length + ' made' : 'Create one'}</small></div></button>
       <button class="tile maps"><span class="em">🗺️</span><div><b>Maps</b><small>${DB.maps && DB.maps.length ? DB.maps.length + ' made' : 'Build a world'}</small></div></button>
-      <button class="tile share"><span class="em">📦</span><div><b>Send to PC</b><small>Pack it up</small></div></button>
+      <button class="tile packs"><span class="em">🧺</span><div><b>Asset packs</b><small>Trees, signs, ideas</small></div></button>
+      <button class="tile big share"><span class="em">💻</span><div><b>Send to PC</b><small>Pack it up</small></div></button>
     </div></div>`);
   $('.draw', el).onclick = () => { buzz(); go('art'); };
   $('.mon', el).onclick = () => { buzz(); go('mons'); };
   $('.share', el).onclick = () => { buzz(); go('share'); };
+  $('.packs', el).onclick = () => { buzz(); go('packs'); };
   $('.maps', el).onclick = () => { buzz(); go('maps'); };
   $('.game', el).onclick = () => { buzz(); go('game'); };
   $$('.soon', el).forEach(b => b.onclick = () => toast(`${b.dataset.s} are coming in a future update ✨`));

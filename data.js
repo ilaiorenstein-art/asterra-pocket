@@ -100,6 +100,15 @@ const COACH = {
     ['.stage','Draw on the big tile. The strip below shows it repeated, like on the ground.'],
     ['#pal','Tap a colour to draw with it. Tap it again to change the colour itself.'],
   ],
+  packs: [
+    ['#pl','Ready-made trees, signs and event ideas. Tap a pack to look inside.'],
+    ['#paste','Got a pack from a friend? Paste it here.'],
+  ],
+  blocks: [
+    ['.addblock','Add blocks to say what happens. They run from top to bottom.'],
+    ['#try','Try it here on your phone before you build the game.'],
+    ['#tpl','Not sure where to start? Pick a ready-made idea.'],
+  ],
   play: [
     ['.dpad','Hold an arrow to walk. Hold B to run.'],
     ['#aBtn','Press A to talk to people, read signs and pick up items.'],
