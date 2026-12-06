@@ -46,7 +46,8 @@ const WELCOME = [
 // Coach marks per screen: [css selector, text]
 const COACH = {
   home: [
-    ['.tile.draw','Start here! Draw sprites, portraits, items and tiles.'],
+    ['.tile.game','Your real game: build the ROM and play it.'],
+    ['.tile.draw','Draw sprites, portraits, items and tiles.'],
     ['.tile.mon','Make your own Pokémon here.'],
     ['.tile.maps','Build towns and routes, then walk around them.'],
     ['.tile.share','When you are ready, pack everything up for your PC.'],
@@ -85,6 +86,11 @@ const COACH = {
     ['.dpad','Hold an arrow to walk. Hold B to run.'],
     ['#aBtn','Press A to talk to people, read signs and pick up items.'],
     ['#lookBtn','Change how you look here.'],
+  ],
+  game: [
+    ['#playBtn2','Play your real ROM right here in the app.'],
+    ['#buildBtn','Sends what you made on the phone to your game and builds a new ROM.'],
+    ['#dlBtn','Save the .gba to your phone to play it in your emulator app.'],
   ],
   share: [
     ['#exportBtn','Packs all your art and Pokémon into one file. Send it to your PC (email, Drive, cable…).'],

@@ -227,3 +227,19 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 [hidden]{display:none!important}
 .enc .foe{width:auto;height:44%;flex:none}
 .enc .foe>span{position:relative;font-size:44px}
+
+/* my game */
+.tile.game{background:linear-gradient(135deg,#ffb648,#ff6f91)}
+.card.status{padding:18px}
+.stat-row{display:flex;gap:14px;align-items:center}
+.stat-row .em{font-size:44px}
+.stat-row b{font-size:20px;display:block;white-space:normal}
+.stat-row small{font-size:15px;color:var(--dim);display:block;margin-top:4px}
+.btn.big2{min-height:76px;font-size:23px}
+.btn:disabled{opacity:.4}
+.card.steps{padding:18px;gap:12px}
+.card.steps b{white-space:normal;font-size:19px}
+.card.steps small{font-size:16px;line-height:1.55;color:var(--dim)}
+.card.steps small b{font-size:16px;color:var(--text);display:inline}
+.emu{background:#0c0b14}
+.emu iframe{flex:1;border:0;width:100%}

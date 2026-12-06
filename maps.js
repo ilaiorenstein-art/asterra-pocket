@@ -693,4 +693,3 @@ function packMaps(enc, artFile) {
   return { files, blobs };
 }
 
-startApp();

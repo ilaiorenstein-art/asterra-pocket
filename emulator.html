@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Asterra</title>
+<style>
+  html,body{margin:0;height:100%;background:#0c0b14;color:#f4f1ff;font:18px system-ui,sans-serif}
+  #game{width:100%;height:100%}
+  #msg{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:30px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="msg">Loading your game…</div>
+<script>
+// Plays the ROM the app downloaded (stored in IndexedDB) with EmulatorJS (mGBA core).
+const q = indexedDB.open('asterra-pocket', 1);
+q.onupgradeneeded = () => q.result.createObjectStore('files');
+q.onsuccess = () => {
+  const r = q.result.transaction('files').objectStore('files').get('rom');
+  r.onsuccess = () => {
+    if (!r.result) { document.getElementById('msg').textContent = 'No game downloaded yet. Go back and tap Play.'; return; }
+    window.EJS_player = '#game';
+    window.EJS_core = 'gba';
+    window.EJS_gameName = 'asterra';
+    window.EJS_gameUrl = URL.createObjectURL(new Blob([r.result.data]));
+    window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+    window.EJS_startOnLoaded = true;
+    window.EJS_color = '#8b6cff';
+    window.EJS_backgroundColor = '#0c0b14';
+    window.EJS_onGameStart = () => document.getElementById('msg').remove();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
+    s.onerror = () => { document.getElementById('msg').textContent = "Couldn't load the game player. Check your internet."; };
+    document.body.appendChild(s);
+  };
+};
+</script>
+</body>
+</html>
