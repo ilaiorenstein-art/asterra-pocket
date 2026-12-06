@@ -18,7 +18,8 @@ const TEMPLATES = [
   {kind:'portrait',em:'🙂', name:'Talking portrait', w:80, h:80, hint:'80 × 80 · close-up for cutscenes',
     frames:['Normal','Talking'], preview:[0,1]},
   {kind:'item',  em:'🎒', name:'Item icon',       w:24, h:24, hint:'24 × 24 · shows in your bag'},
-  {kind:'tile',  em:'🌳', name:'Map tile',        w:16, h:16, hint:'16 × 16 · a piece of the world'},
+  {kind:'tile',  em:'🟩', name:'Map tile',        w:16, h:16, hint:'16 × 16 · a piece of the world'},
+  {kind:'object',em:'🌳', name:'Map object',      w:32, h:32, hint:'32 × 32 · a tree, rock or sign · see-through parts keep the ground under it'},
 ];
 
 // Starter palettes (slot 0 is always "see-through")
@@ -89,6 +90,7 @@ const COACH = {
   realEdit: [
     ['.stage','Your real map. Draw with one finger, use two fingers to move and zoom.'],
     ['.tilestrip','Tiles this map uses most. Tap 🧩 All tiles to see every tile.'],
+    ['.modes','🌳 Things puts your own drawings (trees, rocks, signs) on the map. 🚧 Walls picks where you can walk.'],
     ['#moreBtn','When you are happy, Build ROM puts your changes into the game.'],
   ],
   play: [

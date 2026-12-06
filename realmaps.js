@@ -42,26 +42,38 @@ SCREENS.realList = () => {
 const nice = n => n.replace(/_/g, ' · ').replace(/([a-z])([A-Z0-9])/g, '$1 $2');
 
 /* ---------- real map editor ---------- */
+let realEditMode = 'paint';
 SCREENS.realEdit = name => {
   const el = h(`<div class="screen editor">
     <div class="top"><button class="iconbtn" id="backBtn" aria-label="Back">←</button><h1>${esc(nice(name))}</h1><button class="iconbtn" id="helpBtn" aria-label="Help">?</button></div>
-    <div class="seg modes"><button data-m="paint" class="on">🖌️ Paint</button><button data-m="walls">🚧 Walls</button></div>
+    <div class="seg modes"><button data-m="paint" class="on">🖌️ Paint</button><button data-m="things">🌳 Things</button><button data-m="walls">🚧 Walls</button></div>
     <div class="stage"><canvas></canvas><div class="modechip" id="chip">Loading real tiles…</div><div class="zoombtns"><button id="zin" aria-label="Zoom in">＋</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Fit">⤢</button></div></div>
     <div id="panel"></div></div>`);
   wireTop(el, 'realEdit');
+  $$('.modes button', el).forEach(x => x.classList.toggle('on', x.dataset.m === realEditMode));
   const stage = $('.stage', el), cv = $('canvas', stage);
-  let info, atlas, grid, orig, W, H, mode = 'paint', tool = 'brush', tile = 1, recent = [], empty = new Set();
+  let info, atlas, grid, orig, W, H, mode = realEditMode, tool = 'brush', tile = 1, recent = [], empty = new Set();
+  let objs = (DB.real[name] && DB.real[name].objs || []).map(o => ({ ...o })), objArt = null, objTool = 'place';
   let scale = 2, ox = 0, oy = 0, fitted = false;
   const undos = [], redos = [];
   const mapCv = document.createElement('canvas'), mctx = mapCv.getContext('2d');
 
   const mid = v => v & 0x3FF, coll = v => (v >> 10) & 3;
   const drawCell = i => { const m = mid(grid[i]); mctx.clearRect((i % W) * 16, ((i / W) | 0) * 16, 16, 16); mctx.drawImage(atlas, (m % 32) * 16, ((m / 32) | 0) * 16, 16, 16, (i % W) * 16, ((i / W) | 0) * 16, 16, 16); };
-  const save_ = () => { const same = grid.every((v, i) => v === orig[i]); if (same) delete DB.real[name]; else DB.real[name] = { bin: hex16(grid), updated: Date.now() }; save(); };
+  const save_ = () => { const same = grid.every((v, i) => v === orig[i]) && !objs.length; if (same) delete DB.real[name]; else DB.real[name] = { bin: hex16(grid), objs: objs.map(o => ({ ...o })), updated: Date.now() }; save(); setChip(); };
+  const snap = () => ({ g: grid.slice(), o: objs.map(o => ({ ...o })) });
+  const restore = s => { grid = s.g; objs = s.o; for (let i = 0; i < grid.length; i++) drawCell(i); draw(); save_(); upd(); };
   const pushUndo = s => { undos.push(s); if (undos.length > 50) undos.shift(); redos.length = 0; upd(); };
   const upd = () => { const u = $('#undoBtn', el), r = $('#redoBtn', el); if (u) u.disabled = !undos.length; if (r) r.disabled = !redos.length; };
-  const undo = () => { if (!undos.length) return; redos.push(grid.slice()); grid = undos.pop(); for (let i = 0; i < grid.length; i++) drawCell(i); draw(); save_(); upd(); };
-  const redo = () => { if (!redos.length) return; undos.push(grid.slice()); grid = redos.pop(); for (let i = 0; i < grid.length; i++) drawCell(i); draw(); save_(); upd(); };
+  const undo = () => { if (!undos.length) return; redos.push(snap()); restore(undos.pop()); };
+  const redo = () => { if (!redos.length) return; undos.push(snap()); restore(redos.pop()); };
+  /* things: your drawings stamped on the map; see-through pixels keep the ground under them */
+  const objCache = new Map();
+  const objCanvas = a => { const k = a.id + ':' + a.updated; if (!objCache.has(k)) objCache.set(k, thumb(a)); return objCache.get(k); };
+  const objOk = a => a.w % 16 === 0 && a.h % 16 === 0 && a.w <= 64 && a.h <= 64;
+  const objList = () => DB.art.filter(objOk).sort((a, b) => (b.kind === 'object') - (a.kind === 'object') || b.updated - a.updated);
+  const objAt = (x, y) => { for (let k = objs.length - 1; k >= 0; k--) { const o = objs[k], a = DB.art.find(q => q.id === o.art); if (a && x >= o.x && y >= o.y && x < o.x + a.w / 16 && y < o.y + a.h / 16) return k; } return -1; };
+  const footCells = (o, a) => { const out = []; const y = o.y + a.h / 16 - 1; for (let x = o.x; x < o.x + a.w / 16; x++) out.push([x, y]); return out; };
 
   function fit() { const sw = stage.clientWidth, sh = stage.clientHeight; if (!sw || !W) return; scale = Math.max(1.5, Math.min((sw - 20) / (W * 16), (sh - 20) / (H * 16))); ox = Math.max(10, (sw - W * 16 * scale) / 2); oy = Math.max(10, (sh - H * 16 * scale) / 2); fitted = true; draw(); }
   function zoomAt(f, cx, cy) { const ns = clamp(scale * f, .5, 8); ox = cx - (cx - ox) * (ns / scale); oy = cy - (cy - oy) * (ns / scale); scale = ns; draw(); }
@@ -71,6 +83,7 @@ SCREENS.realEdit = name => {
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, sw, sh);
     if (!grid) return;
     const s = 16 * scale; c.imageSmoothingEnabled = false; c.drawImage(mapCv, ox, oy, W * s, H * s);
+    objs.forEach(o => { const a = DB.art.find(q => q.id === o.art); if (a) c.drawImage(objCanvas(a), ox + o.x * s, oy + o.y * s, a.w / 16 * s, a.h / 16 * s); });
     if (mode === 'walls') { c.fillStyle = 'rgba(255,50,80,.45)'; grid.forEach((v, i) => { if (coll(v)) c.fillRect(ox + (i % W) * s, oy + ((i / W) | 0) * s, s, s); }); }
     if (s >= 14) { c.strokeStyle = 'rgba(0,0,0,.15)'; c.beginPath(); for (let x = 1; x < W; x++) { const X = Math.round(ox + x * s) + .5; c.moveTo(X, oy); c.lineTo(X, oy + H * s); } for (let y = 1; y < H; y++) { const Y = Math.round(oy + y * s) + .5; c.moveTo(ox, Y); c.lineTo(ox + W * s, Y); } c.stroke(); }
     c.strokeStyle = 'rgba(255,255,255,.35)'; c.strokeRect(Math.round(ox) - .5, Math.round(oy) - .5, Math.round(W * s) + 1, Math.round(H * s) + 1);
@@ -87,9 +100,21 @@ SCREENS.realEdit = name => {
   stage.addEventListener('pointerdown', e => {
     if (e.target.closest('.zoombtns') || !grid) return;
     stage.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, pos(e));
-    if (ptrs.size === 2) { if (act && act.ch) { grid = act.before; for (let i = 0; i < grid.length; i++) drawCell(i); } act = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, s: scale, ox, oy }; lock = true; draw(); return; }
+    if (ptrs.size === 2) { if (act && act.ch) { grid = act.before.g; for (let i = 0; i < grid.length; i++) drawCell(i); } act = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, s: scale, ox, oy }; lock = true; draw(); return; }
     if (ptrs.size > 2 || lock) return;
-    const [x, y] = cellAt(pos(e)); act = { before: grid.slice(), lx: x, ly: y, ch: false };
+    const [x, y] = cellAt(pos(e)); act = { before: snap(), lx: x, ly: y, ch: false };
+    if (mode === 'things') {
+      act = null; if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const k = objAt(x, y);
+      if (objTool === 'remove') {
+        if (k < 0) return toast('Tap a thing to take it away');
+        pushUndo(snap()); const o = objs[k], a = DB.art.find(q => q.id === o.art); footCells(o, a).forEach(([cx, cy]) => setCell(cx, cy, v => v & ~0x0C00)); objs.splice(k, 1); save_(); draw(); return buzz();
+      }
+      if (!objArt) return toast('Choose a thing first, or draw one ✏️');
+      const a = DB.art.find(q => q.id === objArt); if (!a) return;
+      const o = { art: a.id, x: clamp(x - ((a.w / 16 - 1) >> 1), 0, W - a.w / 16), y: clamp(y - (a.h / 16 - 1), 0, H - a.h / 16) };
+      pushUndo(snap()); objs.push(o); footCells(o, a).forEach(([cx, cy]) => setCell(cx, cy, v => v | 0x0C00)); save_(); draw(); buzz(); return;
+    }
     if (mode === 'paint') {
       if (tool === 'pick') { if (x >= 0 && y >= 0 && x < W && y < H) { choose(mid(grid[y * W + x])); tool = 'brush'; panel(); toast('Tile picked 🎯'); } act = null; return; }
       if (tool === 'fill') { if (x >= 0 && y >= 0 && x < W && y < H) { fill(x, y); act.ch = true; } }
@@ -111,7 +136,7 @@ SCREENS.realEdit = name => {
   $('#zin', el).onclick = () => zoomAt(1.3, stage.clientWidth / 2, stage.clientHeight / 2);
   $('#zout', el).onclick = () => zoomAt(1 / 1.3, stage.clientWidth / 2, stage.clientHeight / 2);
   $('#zfit', el).onclick = fit;
-  $$('.modes button', el).forEach(b => b.onclick = () => { buzz(); mode = b.dataset.m; $$('.modes button', el).forEach(x => x.classList.toggle('on', x === b)); panel(); draw(); });
+  $$('.modes button', el).forEach(b => b.onclick = () => { buzz(); mode = realEditMode = b.dataset.m; $$('.modes button', el).forEach(x => x.classList.toggle('on', x === b)); panel(); draw(); });
 
   /* tiles */
   const tileCanvas = m => { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(atlas, (m % 32) * 16, ((m / 32) | 0) * 16, 16, 16, 0, 0, 16, 16); return c; };
@@ -139,6 +164,17 @@ SCREENS.realEdit = name => {
       p.appendChild(strip);
       p.appendChild(h(`<div class="tools">${toolBtn('tB', '🖌️', 'Brush', tool === 'brush')}${toolBtn('tF', '🪣', 'Fill', tool === 'fill')}${toolBtn('tP', '🎯', 'Pick', tool === 'pick')}${toolBtn('undoBtn', '↩️', 'Undo')}${toolBtn('redoBtn', '↪️', 'Redo')}${toolBtn('moreBtn', '⋯', 'More')}</div>`));
       $('#tB', p).onclick = () => { tool = 'brush'; panel(); }; $('#tF', p).onclick = () => { tool = 'fill'; panel(); }; $('#tP', p).onclick = () => { tool = 'pick'; panel(); toast('Tap a square to copy its tile'); };
+    } else if (mode === 'things') {
+      const strip = h('<div class="tilestrip"></div>');
+      const add = h('<button class="add">✏️<br><span style="font-size:12px">Draw new</span></button>');
+      add.onclick = () => { const a = newArt(TEMPLATES.find(t => t.kind === 'object')); objArt = a.id; buzz(); go('editor', a.id); };
+      strip.appendChild(add);
+      const list = objList(); if (!objArt && list[0]) objArt = list[0].id;
+      list.forEach(a => { const b = h(`<button class="${a.id === objArt && objTool === 'place' ? 'on' : ''}"></button>`); const cc = thumb(a); b.appendChild(cc); b.appendChild(h(`<span>${esc(a.name.slice(0, 12))}</span>`)); b.onclick = () => { buzz(); objArt = a.id; objTool = 'place'; panel(); }; strip.appendChild(b); });
+      p.appendChild(strip);
+      p.appendChild(h(`<p class="modehint">${list.length ? '<b>Tap the map</b> to put it down. See-through parts keep the ground. Its bottom row blocks walking.' : 'Draw a tree, rock or sign. Leave the background empty (see-through).'}</p>`));
+      p.appendChild(h(`<div class="tools" style="grid-template-columns:repeat(5,1fr)">${toolBtn('tPl', '🌳', 'Put', objTool === 'place')}${toolBtn('tRm', '🧽', 'Take away', objTool === 'remove')}${toolBtn('undoBtn', '↩️', 'Undo')}${toolBtn('redoBtn', '↪️', 'Redo')}${toolBtn('moreBtn', '⋯', 'More')}</div>`));
+      $('#tPl', p).onclick = () => { objTool = 'place'; panel(); }; $('#tRm', p).onclick = () => { objTool = 'remove'; panel(); toast('Tap a thing to take it away'); };
     } else {
       p.appendChild(h(`<p class="modehint">Red squares can't be walked on. <b>Tap or drag</b> to block or open them.</p>`));
       p.appendChild(h(`<div class="tools" style="grid-template-columns:repeat(3,1fr)">${toolBtn('undoBtn', '↩️', 'Undo')}${toolBtn('redoBtn', '↪️', 'Redo')}${toolBtn('moreBtn', '⋯', 'More')}</div>`));
@@ -150,10 +186,13 @@ SCREENS.realEdit = name => {
         close(); const m = b.dataset.m;
         if (m === 'build') go('game');
         if (m === 'png') mapCv.toBlob(bl => shareFile(new File([bl], name + '.png', { type: 'image/png' })));
-        if (m === 'reset' && await ask('Put this map back the way it is in your game?', 'Reset', true)) { pushUndo(grid.slice()); grid = orig.slice(); for (let i = 0; i < grid.length; i++) drawCell(i); draw(); save_(); }
+        if (m === 'reset' && await ask('Put this map back the way it is in your game?', 'Reset', true)) { pushUndo(snap()); restore({ g: orig.slice(), o: [] }); }
       }));
     upd();
-    $('#chip', el).textContent = mode === 'walls' ? '🚧 Walls' : DB.real[name] ? '✏️ Changed on your phone · Build to see it in the game' : '🗺️ Your real game map';
+    setChip();
+  }
+  function setChip() {
+    $('#chip', el).textContent = mode === 'walls' ? '🚧 Walls' : mode === 'things' ? '🌳 Things · ' + objs.length + ' on this map' : DB.real[name] ? '✏️ Changed on your phone · Build to see it in the game' : '🗺️ Your real game map';
   }
 
   /* load */
@@ -178,14 +217,18 @@ SCREENS.realEdit = name => {
     } catch (e) { $('#chip', el).textContent = '⚠️ Couldn\'t load this map'; }
   })();
   const ro = new ResizeObserver(() => { if (!fitted) fit(); else draw(); });
-  cur.mounted = () => ro.observe(stage);
+  cur.mounted = () => { ro.observe(stage); if (grid) { panel(); draw(); } };
   cur.cleanup = () => ro.disconnect();
   return el;
 };
 
 /* files the build applies (scripts: ci apply_pocket.py) */
 function realMapFiles() {
-  return Object.entries(DB.real).map(([n, v]) => {
-    const a = unhex16(v.bin); return [`realmaps/${n}.bin`, new Uint8Array(a.buffer.slice(0))];
+  const enc = new TextEncoder(), out = [];
+  Object.entries(DB.real).forEach(([n, v]) => {
+    const a = unhex16(v.bin); out.push([`realmaps/${n}.bin`, new Uint8Array(a.buffer.slice(0))]);
+    const objs = (v.objs || []).map(o => { const art = DB.art.find(q => q.id === o.art); return art && { x: o.x, y: o.y, w: art.w, h: art.h, pal: art.pal, pix: art.frames[0], name: art.name }; }).filter(Boolean);
+    if (objs.length) out.push([`realobjs/${n}.json`, enc.encode(JSON.stringify({ objs }))]);
   });
+  return out;
 }
