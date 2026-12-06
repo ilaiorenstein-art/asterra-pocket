@@ -53,7 +53,7 @@ const EV_KINDS = { person: { em: '🧑', name: 'Person' }, sign: { em: '🪧', n
 const itemName = c => (GIVE_ITEMS.find(i => i[0] === c) || [c, c.replace(/^ITEM_/, '').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, m => m.toUpperCase())])[1];
 const monName = c => c.replace(/^SPECIES_/, '').toLowerCase().replace(/(^|_)\w/g, m => m.replace('_', ' ').toUpperCase());
 const sfxName = c => (SFX.find(s => s[0] === c) || [c, c])[1];
-const personName = g => (PEOPLE.find(p => p[0] === g) || [g, '🧑 Person'])[1];
+const personName = g => { if (g && g.startsWith('ART:')) { const a = DB.art.find(x => x.id === g.slice(4)); return '🎨 ' + (a ? a.name : 'My drawing'); } return (PEOPLE.find(p => p[0] === g) || [g, '🧑 Person'])[1]; };
 const newBlock = t => { const d = BLOCKS[t], b = { t }; (d.fields || []).forEach(f => b[f[0]] = f[2]); (d.slots || []).forEach(s => b[s[0]] = []); return b; };
 
 const BLOCK_TEMPLATES = [
@@ -73,6 +73,7 @@ const peoplePics = {};
 function personPic(gfx, size = 48) {
   const box = h(`<span class="ppic" style="width:${size}px;height:${size}px"><span class="em" style="font-size:${Math.round(size * .66)}px">${personName(gfx).split(' ')[0]}</span></span>`);
   const set = url => { box.innerHTML = ''; const im = new Image(); im.src = url; im.className = 'pimg'; box.appendChild(im); };
+  if (gfx && gfx.startsWith('ART:')) { const a = DB.art.find(x => x.id === gfx.slice(4)); if (a) { box.innerHTML = ''; const c = thumb(a); c.className = 'pimg'; box.appendChild(c); } return box; }
   if (peoplePics[gfx]) set(peoplePics[gfx]);
   else kitFile('people/' + gfx + '.png', 'blob').then(b => { peoplePics[gfx] = URL.createObjectURL(b); set(peoplePics[gfx]); }).catch(() => {});
   return box;
@@ -98,6 +99,9 @@ SCREENS.blocks = (mapName, evId) => {
       $('#look', who).appendChild(personPic(ev.gfx, 64));
       $('#look', who).onclick = choosePerson; $('#walk', who).onclick = () => chooser('How do they move?', WALKS, ev.walk, v => { ev.walk = v; saveEv(); render(); });
       body.appendChild(who);
+      const tr = ev.trainer && trainersList().find(t => t.id === ev.trainer);
+      const tc = h(`<button class="trbar ${tr ? 'on' : ''}"><span class="em">⚔️</span><div><b>${tr ? 'Trainer: ' + esc(tr.name) : 'Make them a trainer'}</b><small>${tr ? 'Battles you when they see you. The blocks below play after you win.' : 'They battle you when they see you'}</small></div></button>`);
+      tc.onclick = chooseTrainer; body.appendChild(tc);
     } else body.appendChild(h(`<p class="hint" style="margin:0 0 10px">${ev.kind === 'sign' ? '🪧 Runs when the player reads the sign.' : '✨ Runs when the player steps on this square.'}</p>`));
     body.appendChild(h('<p class="hint" style="margin:4px 0 10px">The blocks run from top to bottom.</p>'));
     body.appendChild(list(ev.blocks, []));
@@ -180,8 +184,21 @@ SCREENS.blocks = (mapName, evId) => {
     });
   }
   function allFlags() { const out = []; Object.values(DB.real).forEach(r => (r.events || []).forEach(e => { const walk = a => a.forEach(b => { if (b.flag) out.push(b.flag); Object.values(BLOCKS[b.t].slots || []).forEach(([k]) => walk(b[k] || [])); }); walk(e.blocks); })); return out.length ? out : ['talked to them']; }
+  function chooseTrainer() {
+    const opts = trainersList().map(t => [t.id, '🧢 ' + t.name]);
+    sheet(`<h2>Trainer battle</h2><div class="chlist" id="cl"></div><div class="gap"></div><button class="btn main" id="nw">＋ New trainer</button>${ev.trainer ? '<div class="gap"></div><button class="btn" id="off">🚫 Not a trainer</button>' : ''}`, (s, close) => {
+      if (!opts.length) $('#cl', s).appendChild(h('<p class="hint">No trainers yet. Make one: pick a picture, a team and what they say.</p>'));
+      opts.forEach(([v, n]) => { const b = h(`<button class="${v === ev.trainer ? 'on' : ''}">${esc(n)}</button>`); b.onclick = () => { buzz(); ev.trainer = v; saveEv(); close(); render(); }; $('#cl', s).appendChild(b); });
+      $('#nw', s).onclick = () => { const t = newTrainer(); ev.trainer = t.id; saveEv(); close(); go('trainer', t.id); };
+      if ($('#off', s)) $('#off', s).onclick = () => { delete ev.trainer; saveEv(); close(); render(); };
+    });
+  }
   function choosePerson() {
-    sheet(`<h2>Who is it?</h2><div class="ppick" id="pp"></div>`, (s, close) => {
+    sheet(`<h2>Who is it?</h2><h3 class="sect">My drawings</h3><div class="ppick" id="mine"></div><button class="btn" id="drawp">✏️ Draw a new person</button><h3 class="sect">From the game</h3><div class="ppick" id="pp"></div>`, (s, close) => {
+      const mine = DB.art.filter(a => a.kind === 'walker');
+      if (!mine.length) $('#mine', s).appendChild(h('<p class="hint">Draw a 🚶 Walking person and they can walk around your game.</p>'));
+      mine.forEach(a => { const g = 'ART:' + a.id, b = h(`<button class="${g === ev.gfx ? 'on' : ''}"><span>${esc(a.name)}</span></button>`); b.prepend(personPic(g, 48)); b.onclick = () => { buzz(); ev.gfx = g; saveEv(); close(); render(); }; $('#mine', s).appendChild(b); });
+      $('#drawp', s).onclick = () => { const a = newArt(TEMPLATES.find(q => q.kind === 'walker')); ev.gfx = 'ART:' + a.id; saveEv(); close(); go('editor', a.id); };
       PEOPLE.forEach(([g, n]) => { const b = h(`<button class="${g === ev.gfx ? 'on' : ''}"><span>${n.replace(/^\S+ /, '')}</span></button>`); b.prepend(personPic(g, 48)); b.onclick = () => { buzz(); ev.gfx = g; saveEv(); close(); render(); }; $('#pp', s).appendChild(b); });
     });
   }
@@ -252,7 +269,15 @@ function tryRun(ev) {
       }
     }
   }
-  (async () => { if (!ev.blocks.length) { await type('There are no blocks yet. Add some first!'); await tap(); } else await run(ev.blocks); if (stop) return; act.textContent = '✅'; st.textContent = 'The end. Tap ▶️ again to play it once more.'; sb.innerHTML = '<button class="btn main">▶️ Again</button>'; sb.firstChild.onclick = () => { close(); tryRun(ev); }; })();
+  const trn = ev.kind === 'person' && ev.trainer && trainersList().find(t => t.id === ev.trainer);
+  async function battle() {
+    act.textContent = ''; await type(trn.intro); await tap();
+    const w = $('.simwho', ov); const keep = [...w.childNodes]; w.innerHTML = ''; w.appendChild(trainerPic(trn.pic, 128)); beep(330, .3);
+    await show('⚔️', `${trn.name} wants to battle! (${trn.mons.map(m => m.species + ' Lv ' + m.level).join(', ')})`);
+    await show('🏆', '(In the game the battle happens here.)');
+    act.textContent = ''; await type(trn.defeat); await tap(); w.innerHTML = ''; keep.forEach(n => w.appendChild(n));
+  }
+  (async () => { if (trn) await battle(); if (stop) return; if (!ev.blocks.length && trn) {} else if (!ev.blocks.length) { await type('There are no blocks yet. Add some first!'); await tap(); } else await run(ev.blocks); if (stop) return; act.textContent = '✅'; st.textContent = 'The end. Tap ▶️ again to play it once more.'; sb.innerHTML = '<button class="btn main">▶️ Again</button>'; sb.firstChild.onclick = () => { close(); tryRun(ev); }; })();
 }
 
 /* files for the build (ci/apply_pocket.py, step 4) */

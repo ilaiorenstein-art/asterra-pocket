@@ -109,6 +109,14 @@ const COACH = {
     ['#try','Try it here on your phone before you build the game.'],
     ['#tpl','Not sure where to start? Pick a ready-made idea.'],
   ],
+  trainers: [
+    ['.big2','Make a trainer: a picture, a team of Pokémon and what they say.'],
+  ],
+  trainer: [
+    ['#pic','Pick a picture from the game, or use your own 64 × 64 drawing.'],
+    ['#team','Up to 6 Pokémon. Tap a name to swap it, use − and ＋ for the level.'],
+    ['#intro','What they say before and after the battle.'],
+  ],
   play: [
     ['.dpad','Hold an arrow to walk. Hold B to run.'],
     ['#aBtn','Press A to talk to people, read signs and pick up items.'],
