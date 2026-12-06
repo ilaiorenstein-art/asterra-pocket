@@ -202,13 +202,14 @@ SCREENS.home = () => {
     <div class="tiles">
       <button class="tile big draw"><span class="em">🎨</span><div><b>Draw</b><small>${DB.art.length ? DB.art.length + ' drawing' + (DB.art.length > 1 ? 's' : '') : 'Make your first sprite'}</small></div></button>
       <button class="tile mon"><span class="em">🐾</span><div><b>Pokémon</b><small>${DB.mons.length ? DB.mons.length + ' made' : 'Create one'}</small></div></button>
+      <button class="tile maps"><span class="em">🗺️</span><div><b>Maps</b><small>${DB.maps && DB.maps.length ? DB.maps.length + ' made' : 'Build a world'}</small></div></button>
       <button class="tile share"><span class="em">📦</span><div><b>Send to PC</b><small>Pack it up</small></div></button>
-      <button class="tile soon" data-s="Maps"><span class="tag">Soon</span><span class="em">🗺️</span><div><b>Maps</b></div></button>
       <button class="tile soon" data-s="Story"><span class="tag">Soon</span><span class="em">💬</span><div><b>Story</b></div></button>
     </div></div>`);
   $('.draw', el).onclick = () => { buzz(); go('art'); };
   $('.mon', el).onclick = () => { buzz(); go('mons'); };
   $('.share', el).onclick = () => { buzz(); go('share'); };
+  $('.maps', el).onclick = () => { buzz(); go('maps'); };
   $$('.soon', el).forEach(b => b.onclick = () => toast(`${b.dataset.s} are coming in a future update ✨`));
   $('#helpBtn', el).onclick = () => sheet(`<h2>Need help?</h2>
       <button class="btn" id="hTips">💡 Show the tips for this screen</button><div class="gap"></div>
@@ -829,7 +830,7 @@ SCREENS.monEdit = id => {
 /* ---------- Send to PC ---------- */
 SCREENS.share = () => {
   const el = h(`<div class="screen">${topBar('Send to PC')}<div class="body">
-    <div class="empty" style="padding:20px 10px 26px"><span class="em">📦</span><b>${DB.art.length} drawing${DB.art.length === 1 ? '' : 's'} · ${DB.mons.length} Pokémon</b>All packed into one file.</div>
+    <div class="empty" style="padding:20px 10px 26px"><span class="em">📦</span><b>${DB.art.length} drawing${DB.art.length === 1 ? '' : 's'} · ${DB.mons.length} Pokémon · ${(DB.maps || []).length} map${(DB.maps || []).length === 1 ? '' : 's'}</b>All packed into one file.</div>
     <button class="btn main" id="exportBtn">📤 Make pack and send</button><div class="gap"></div>
     <button class="btn" id="importBtn">📂 Open a pack</button>
     <div class="gap"></div>
@@ -841,7 +842,7 @@ SCREENS.share = () => {
   wireTop(el, 'share');
   $('#exportBtn', el).onclick = async () => {
     buzz();
-    if (!DB.art.length && !DB.mons.length) return toast('Make something first, then pack it up!');
+    if (!DB.art.length && !DB.mons.length && !(DB.maps || []).length) return toast('Make something first, then pack it up!');
     const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const blob = await buildPack();
     await shareFile(new File([blob], `asterra-pack-${stamp}.zip`, { type: 'application/zip' }));
@@ -854,10 +855,12 @@ SCREENS.share = () => {
         const files = await unzip(await f.arrayBuffer());
         const pj = files['project.json']; if (!pj) throw new Error('no project');
         const p = JSON.parse(new TextDecoder().decode(pj));
-        let na = 0, nm = 0;
+        let na = 0, nm = 0, nmap = 0;
+        DB.maps = DB.maps || [];
+        (p.maps || []).forEach(m => { const i = DB.maps.findIndex(x => x.id === m.id); i >= 0 ? DB.maps[i] = m : DB.maps.push(m); nmap++; });
         (p.art || []).forEach(a => { const i = DB.art.findIndex(x => x.id === a.id); i >= 0 ? DB.art[i] = a : DB.art.push(a); na++; });
         (p.mons || []).forEach(m => { const i = DB.mons.findIndex(x => x.id === m.id); i >= 0 ? DB.mons[i] = m : DB.mons.push(m); nm++; });
-        save(true); confetti(); toast(`Opened! ${na} drawings, ${nm} Pokémon`); replace('share');
+        save(true); confetti(); toast(`Opened! ${na} drawings, ${nm} Pokémon, ${nmap} maps`); replace('share');
       } catch (e) { toast("That file isn't an Asterra pack"); }
     };
     inp.click();
@@ -952,14 +955,17 @@ function makePack() {
       frontSprite: m.front ? `art/${artFile[m.front]}.png` : null, backSprite: m.back ? `art/${artFile[m.back]}.png` : null };
     files.push([`pokemon/${pad3(m.num)}_${slug(m.name)}.json`, enc.encode(JSON.stringify(out, null, 2))]);
   });
-  const project = { app: 'Asterra Pocket', version: 1, exported: new Date().toISOString(), art: DB.art, mons: DB.mons };
+  const project = { app: 'Asterra Pocket', version: 1, exported: new Date().toISOString(), art: DB.art, mons: DB.mons, maps: DB.maps || [], player: DB.player || null };
   files.unshift(['project.json', enc.encode(JSON.stringify(project))]);
-  files.push(['README.txt', enc.encode('Asterra Pocket pack\r\n\r\nart/      GBA-ready 4-bit indexed PNGs (frames stacked top to bottom) + JASC .pal palettes\r\npokemon/  one JSON file per Pokemon\r\nproject.json  everything, used to open the pack again in the app\r\n\r\nOn the PC: double-click "Import Pocket Pack" and choose this file.\r\n')]);
+  files.push(['README.txt', enc.encode('Asterra Pocket pack\r\n\r\nart/      GBA-ready 4-bit indexed PNGs (frames stacked top to bottom) + JASC .pal palettes\r\npokemon/  one JSON file per Pokemon\r\nmaps/     one JSON file per map (tiles, blocked squares, people, signs, items, doors) + a picture of it\r\nproject.json  everything, used to open the pack again in the app\r\n\r\nOn the PC: double-click "Import Pocket Pack" and choose this file.\r\n')]);
+  const mp = typeof packMaps === 'function' ? packMaps(enc, artFile) : { files: [], blobs: [] };
+  files.push(...mp.files);
+  pngs.push(...mp.blobs);
   return { files, pngs };
 }
 async function buildPack() {
   const { files, pngs } = makePack();
-  for (const [n, b] of pngs) files.splice(1, 0, [n, await blobBytes(b)]);
+  for (const [n, b] of pngs) files.splice(1, 0, [n, await blobBytes(await b)]);
   return zip(files);
 }
 async function shareFile(file) {
@@ -971,11 +977,13 @@ async function shareFile(file) {
   toast('Saved to your Downloads 💾');
 }
 
-/* ---------- start ---------- */
+/* ---------- start (called once every script has loaded) ---------- */
+function startApp() {
 stack = [['home', []]];
 history.replaceState({ d: 1 }, '');
 render('home', []);
 if (!DB.tutorialDone) welcome();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 }

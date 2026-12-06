@@ -39,6 +39,7 @@ const WELCOME = [
   {em:'✨', t:'Welcome to Asterra Pocket', p:'Make the art and Pokémon for your own GBA game, right on your phone.'},
   {em:'🎨', t:'Draw pixel art', p:'Pick what you want to make. The app keeps it GBA-ready for you: right size, right colours.'},
   {em:'🐾', t:'Create Pokémon', p:'Give them a name, types, stats and moves, then add the sprites you drew.'},
+  {em:'🗺️', t:'Build maps', p:'Paint towns and routes, add people and signs, then walk around them yourself.'},
   {em:'📦', t:'Send it to your PC', p:'One tap packs everything up. Your PC puts it into the game. Everything saves by itself.'},
 ];
 
@@ -47,6 +48,7 @@ const COACH = {
   home: [
     ['.tile.draw','Start here! Draw sprites, portraits, items and tiles.'],
     ['.tile.mon','Make your own Pokémon here.'],
+    ['.tile.maps','Build towns and routes, then walk around them.'],
     ['.tile.share','When you are ready, pack everything up for your PC.'],
     ['#helpBtn','Lost? Tap ? on any screen to see the tips again.'],
   ],
@@ -70,6 +72,19 @@ const COACH = {
     ['#f-name','Give it a name (up to 12 letters).'],
     ['.types','Tap one or two types.'],
     ['.sprites','Add the front and back sprites you drew.'],
+  ],
+  maps: [
+    ['#newMap','Tap here to make a new map.'],
+  ],
+  mapEdit: [
+    ['.modes','Three modes: Paint the ground, mark Walls, and place Things like people, signs, items and doors.'],
+    ['.tilestrip','Pick a tile, then draw on the map with your finger. Two fingers move and zoom.'],
+    ['#playBtn','Tap ▶ to walk around your map!'],
+  ],
+  play: [
+    ['.dpad','Hold an arrow to walk. Hold B to run.'],
+    ['#aBtn','Press A to talk to people, read signs and pick up items.'],
+    ['#lookBtn','Change how you look here.'],
   ],
   share: [
     ['#exportBtn','Packs all your art and Pokémon into one file. Send it to your PC (email, Drive, cable…).'],
