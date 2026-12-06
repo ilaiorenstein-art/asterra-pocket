@@ -54,7 +54,7 @@ SCREENS.realEdit = name => {
   const stage = $('.stage', el), cv = $('canvas', stage);
   let info, atlas, grid, orig, W, H, mode = realEditMode, tool = 'brush', tile = 1, recent = [], empty = new Set();
   let objs = (DB.real[name] && DB.real[name].objs || []).map(o => ({ ...o })), objArt = null, objTool = 'place';
-  let scale = 2, ox = 0, oy = 0, fitted = false;
+  let scale = 2, ox = 0, oy = 0, fitted = false, liveR = null, animTimer = null;
   const undos = [], redos = [];
   const mapCv = document.createElement('canvas'), mctx = mapCv.getContext('2d');
 
@@ -181,10 +181,11 @@ SCREENS.realEdit = name => {
     }
     $('#undoBtn', p).onclick = undo; $('#redoBtn', p).onclick = redo;
     $('#moreBtn', p).onclick = () => sheet(`<h2>This map</h2><div class="sheetgrid">
-        <button data-m="build"><span class="em">🔨</span>Build ROM</button><button data-m="reset"><span class="em">♻️</span>Undo all my changes</button><button data-m="png"><span class="em">💾</span>Save picture</button></div>`,
+        <button data-m="tex"><span class="em">🎨</span>Textures &amp; water</button><button data-m="build"><span class="em">🔨</span>Build ROM</button><button data-m="reset"><span class="em">♻️</span>Undo all my changes</button><button data-m="png"><span class="em">💾</span>Save picture</button></div>`,
       (s, close) => $$('[data-m]', s).forEach(b => b.onclick = async () => {
         close(); const m = b.dataset.m;
         if (m === 'build') go('game');
+        if (m === 'tex') go('texList', name);
         if (m === 'png') mapCv.toBlob(bl => shareFile(new File([bl], name + '.png', { type: 'image/png' })));
         if (m === 'reset' && await ask('Put this map back the way it is in your game?', 'Reset', true)) { pushUndo(snap()); restore({ g: orig.slice(), o: [] }); }
       }));
@@ -205,6 +206,10 @@ SCREENS.realEdit = name => {
       orig = new Uint16Array(bin.slice(0, W * H * 2));
       grid = DB.real[name] ? unhex16(DB.real[name].bin) : orig.slice();
       atlas = await createImageBitmap(png);
+      if (info.p) loadPair(info).then(R => {   // real tiles + your texture edits + moving water
+        liveR = R; atlas = R.atlas; for (let i = 0; i < grid.length; i++) drawCell(i); draw(); panel();
+        animTimer = setInterval(() => { if (!R.step()) return; R.paintAtlas(R.animMetas); grid.forEach((v, i) => { if (R.animMetas.has(v & 0x3FF)) drawCell(i); }); draw(); }, 1000 / 15);
+      }).catch(() => {});
       // tiles that are just one flat colour are unused slots: hide them in the picker
       const ac = document.createElement('canvas'); ac.width = atlas.width; ac.height = atlas.height; const ax = ac.getContext('2d'); ax.drawImage(atlas, 0, 0);
       const d = ax.getImageData(0, 0, ac.width, ac.height).data;
@@ -218,7 +223,7 @@ SCREENS.realEdit = name => {
   })();
   const ro = new ResizeObserver(() => { if (!fitted) fit(); else draw(); });
   cur.mounted = () => { ro.observe(stage); if (grid) { panel(); draw(); } };
-  cur.cleanup = () => ro.disconnect();
+  cur.cleanup = () => { ro.disconnect(); clearInterval(animTimer); };
   return el;
 };
 
@@ -230,5 +235,6 @@ function realMapFiles() {
     const objs = (v.objs || []).map(o => { const art = DB.art.find(q => q.id === o.art); return art && { x: o.x, y: o.y, w: art.w, h: art.h, pal: art.pal, pix: art.frames[0], name: art.name }; }).filter(Boolean);
     if (objs.length) out.push([`realobjs/${n}.json`, enc.encode(JSON.stringify({ objs }))]);
   });
+  if (typeof texFiles === 'function') out.push(...texFiles());
   return out;
 }

@@ -93,6 +93,13 @@ const COACH = {
     ['.modes','🌳 Things puts your own drawings (trees, rocks, signs) on the map. 🚧 Walls picks where you can walk.'],
     ['#moreBtn','When you are happy, Build ROM puts your changes into the game.'],
   ],
+  texList: [
+    ['.texgrid','Tap a tile to redraw it: grass, path, water… It changes everywhere in your game.'],
+  ],
+  texEdit: [
+    ['.stage','Draw on the big tile. The strip below shows it repeated, like on the ground.'],
+    ['#pal','Tap a colour to draw with it. Tap it again to change the colour itself.'],
+  ],
   play: [
     ['.dpad','Hold an arrow to walk. Hold B to run.'],
     ['#aBtn','Press A to talk to people, read signs and pick up items.'],
