@@ -75,12 +75,21 @@ const COACH = {
     ['.sprites','Add the front and back sprites you drew.'],
   ],
   maps: [
-    ['#newMap','Tap here to make a new map.'],
+    ['#realMaps','Open the real maps of your game (with the real tiles) and change them.'],
+    ['#newMap','Or sketch a brand-new map here on your phone.'],
   ],
   mapEdit: [
     ['.modes','Three modes: Paint the ground, mark Walls, and place Things like people, signs, items and doors.'],
     ['.tilestrip','Pick a tile, then draw on the map with your finger. Two fingers move and zoom.'],
     ['#playBtn','Tap ▶ to walk around your map!'],
+  ],
+  realList: [
+    ['#q','Type part of a map name to find it.'],
+  ],
+  realEdit: [
+    ['.stage','Your real map. Draw with one finger, use two fingers to move and zoom.'],
+    ['.tilestrip','Tiles this map uses most. Tap 🧩 All tiles to see every tile.'],
+    ['#moreBtn','When you are happy, Build ROM puts your changes into the game.'],
   ],
   play: [
     ['.dpad','Hold an arrow to walk. Hold B to run.'],

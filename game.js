@@ -137,6 +137,7 @@ function connectView(body) {
 async function sendToGame() {
   const { files, pngs } = makePack();
   for (const [n, b] of pngs) files.push([n, await blobBytes(await b)]);
+  if (typeof realMapFiles === 'function') files.push(...realMapFiles());
   const ref = await gh(repoPath() + '/git/ref/heads/main');
   const head = await gh(repoPath() + '/git/commits/' + ref.object.sha);
   const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };

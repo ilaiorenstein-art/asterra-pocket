@@ -163,8 +163,11 @@ function mapThumb(map) { const c = renderMap(map, true); c.style.cssText = 'widt
 
 /* ================= My Maps ================= */
 SCREENS.maps = () => {
-  const el = h(`<div class="screen">${topBar('My Maps')}<div class="body"><button class="btn main" id="newMap">＋ New map</button><div class="grid" id="g"></div></div></div>`);
+  const el = h(`<div class="screen">${topBar('Maps')}<div class="body">
+    <button class="btn main big2" id="realMaps">🌍 Edit your game's maps</button><div class="gap"></div>
+    <button class="btn" id="newMap">＋ New phone map</button><div class="grid" id="g"></div></div></div>`);
   wireTop(el, 'maps');
+  $('#realMaps', el).onclick = () => { buzz(); go('realList'); };
   $('#newMap', el).onclick = () => { buzz(); newMapSheet(); };
   const g = $('#g', el), list = [...DB.maps].sort((a, b) => b.updated - a.updated);
   if (!list.length) g.replaceWith(h(`<div class="empty"><span class="em">🗺️</span><b>No maps yet</b>Tap ＋ New map to build your first town or route.</div>`));
